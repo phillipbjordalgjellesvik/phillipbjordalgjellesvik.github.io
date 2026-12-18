@@ -803,6 +803,22 @@
     @media (max-width: 700px) {
       .home-card { padding: 20px 12px 40px; }
     }
+
+    /* ===== Landing page: only the PBG card and the two buttons, centred ===== */
+    body.on-home nav,
+    body.on-home footer,
+    body.on-home .home-card .home-sub { display: none; }
+    body.on-home main { padding-bottom: 0; }
+    body.on-home .home-card {
+      min-height: 100vh;
+      min-height: 100svh;
+      box-sizing: border-box;
+      justify-content: center;
+      gap: 32px;
+      padding: 24px 16px;
+    }
+    /* The card's grey is the page's grey, so no blending: no darker box around it */
+    .home-card-img { mix-blend-mode: normal; }
         /* ===== Both Home buttons identical ===== */
     .home-buttons .home-btn,
     .home-buttons .home-btn.primary,
@@ -1119,6 +1135,7 @@
         const pages = { home: document.getElementById('page-home'), about: document.getElementById('page-about'), follow: document.getElementById('page-follow'), news: document.getElementById('page-news') };
     function showPage(name) {
       tabs.forEach(t => t.classList.toggle('active', t.dataset.page === name));
+      document.body.classList.toggle('on-home', name === 'home');
       Object.keys(pages).forEach(k => pages[k].classList.toggle('active', k === name));
       history.replaceState(null, '', '#' + name);
       window.scrollTo({ top: 0 });
@@ -1127,6 +1144,7 @@
     tabs.forEach(t => t.addEventListener('click', () => showPage(t.dataset.page)));
         document.querySelectorAll('[data-goto]').forEach(b => b.addEventListener('click', () => showPage(b.dataset.goto)));
     const startPage = location.hash.replace('#', '');
+    document.body.classList.toggle('on-home', !pages[startPage] || startPage === 'home');
     if (pages[startPage]) showPage(startPage);
     // Global plugin: draws the highlighted period on any chart that has a selection
     Chart.register({
@@ -1598,8 +1616,9 @@
 
       // Find the element in the top bar that holds your name
       var candidates = bar.querySelectorAll('a, div, span, strong, b, h1, h2');
-      var nameEl = null;
-      for (var i = 0; i < candidates.length; i++) {
+      // The name in the top bar (found directly, so it works even while the bar is hidden on Home)
+      var nameEl = bar.querySelector('.brand');
+      for (var i = 0; !nameEl && i < candidates.length; i++) {
         var el = candidates[i];
         if (el.closest('.tab') || el.classList.contains('tab')) continue;
         if (el.children.length > 0) continue;
