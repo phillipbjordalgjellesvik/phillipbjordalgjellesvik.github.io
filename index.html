@@ -852,6 +852,21 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <!-- PBG intro: hide the logo until the slither-in starts (only when opening on Home) -->
+  <style>
+    html.pbg-intro .home-card-img { visibility: hidden; }
+  </style>
+  <script>
+    (function () {
+      var h = location.hash.replace('#', '');
+      var calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if ((h === '' || h === 'home') && !calm) {
+        document.documentElement.classList.add('pbg-intro');
+        // Safety net: never leave the logo hidden
+        setTimeout(function () { document.documentElement.classList.remove('pbg-intro'); }, 4000);
+      }
+    })();
+  </script>
 </head>
 <body>
 
@@ -1863,6 +1878,113 @@
       // and keep the "x min ago" times fresh in between
       setInterval(load, 15 * 60 * 1000);
       setInterval(function () { if (last) render(last); }, 60 * 1000);
+    })();
+  </script>
+  <!-- PBG intro: the P, B and G slither in like snakes; the name line stays put -->
+  <script>
+    (function () {
+      var root = document.documentElement;
+      if (!root.classList.contains('pbg-intro')) return;
+      var img = document.querySelector('.home-card-img');
+      if (!img) { root.classList.remove('pbg-intro'); return; }
+
+      // Where each letter sits in card-back.png (1050 x 600 pixels)
+      var IMG_W = 1050;
+      var LETTERS = [
+        { x: 309, y: 72,  w: 169, h: 205, from: -1, delay: 0 },    // P, from the left
+        { x: 565, y: 72,  w: 169, h: 205, from:  1, delay: 260 },  // B, from the right
+        { x: 434, y: 339, w: 189, h: 193, from: -1, delay: 520 }   // G, from the left
+      ];
+      var DURATION = 1700;
+      var PAGE_GREY = '#e6e6e6';  // same grey as the card, so covers are invisible
+
+      function start() {
+        var r = img.getBoundingClientRect();
+        if (!r.width) { root.classList.remove('pbg-intro'); return; }
+        var s = r.width / IMG_W;
+        var vw = window.innerWidth;
+
+        // A layer over the whole screen; clipped, so letters off screen cause no scrolling
+        var layer = document.createElement('div');
+        layer.setAttribute('aria-hidden', 'true');
+        layer.style.cssText = 'position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:50;';
+        document.body.appendChild(layer);
+        // Everything sits in here; it follows the logo if the page shifts (fade-in, scrolling)
+        var inner = document.createElement('div');
+        inner.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;will-change:transform;';
+        layer.appendChild(inner);
+
+        var parts = LETTERS.map(function (L) {
+          var lx = r.left + L.x * s, ly = r.top + L.y * s, lw = L.w * s, lh = L.h * s;
+          // Grey cover over the letter's spot in the real image, until it lands
+          var pad = 3 * s;
+          var cover = document.createElement('div');
+          cover.style.cssText = 'position:absolute;background:' + PAGE_GREY + ';left:' + (lx - pad) + 'px;top:' + (ly - pad) + 'px;width:' + (lw + 2 * pad) + 'px;height:' + (lh + 2 * pad) + 'px;';
+          inner.appendChild(cover);
+
+          // The letter, cut into thin vertical slices that each ride the wave
+          var n = Math.max(12, Math.min(48, Math.round(lw / 3)));
+          var sw = lw / n;
+          var slices = [];
+          for (var i = 0; i < n; i++) {
+            var d = document.createElement('div');
+            d.style.cssText = 'position:absolute;will-change:transform;mix-blend-mode:darken;' +
+              'left:' + (lx + i * sw) + 'px;top:' + ly + 'px;width:' + (sw + 0.6) + 'px;height:' + lh + 'px;' +
+              'background-image:url(' + img.currentSrc + ');background-repeat:no-repeat;' +
+              'background-size:' + r.width + 'px ' + r.height + 'px;' +
+              'background-position:' + (-(L.x * s + i * sw)) + 'px ' + (-(L.y * s)) + 'px;';
+            inner.appendChild(d);
+            slices.push({ el: d, cx: i * sw + sw / 2 });
+          }
+          // Start just off the screen edge it comes from
+          var startX = L.from < 0 ? -(lx + lw + 30) : (vw - lx + 30);
+          return { L: L, lw: lw, lh: lh, slices: slices, startX: startX };
+        });
+
+        root.classList.remove('pbg-intro');   // the real image shows the name line underneath
+
+        var t0 = performance.now();
+        function ease(p) { return 1 - Math.pow(1 - p, 3); }
+        function frame(now) {
+          var done = true;
+          var rr = img.getBoundingClientRect();
+          inner.style.transform = 'translate(' + (rr.left - r.left) + 'px,' + (rr.top - r.top) + 'px)';
+          parts.forEach(function (P) {
+            var p = Math.min(1, Math.max(0, (now - t0 - P.L.delay) / DURATION));
+            if (p < 1) done = false;
+            var e = ease(p);
+            var X = P.startX * (1 - e);
+            var amp = P.lh * 0.16 * Math.pow(1 - e, 0.7);   // wiggle fades as it lands
+            var wave = P.lw * 1.15;                          // length of one wiggle
+            P.slices.forEach(function (sl) {
+              // The wave is fixed along the path, so the body snakes through it as it moves
+              var y = amp * Math.sin(2 * Math.PI * (sl.cx + X) / wave);
+              sl.el.style.transform = 'translate(' + X + 'px,' + y + 'px)';
+            });
+          });
+          if (done) layer.remove();
+          else requestAnimationFrame(frame);
+        }
+        requestAnimationFrame(frame);
+
+        // If the screen is resized mid-way, just finish at once
+        window.addEventListener('resize', function () { layer.remove(); }, { once: true });
+      }
+
+      // Wait for the fonts too, so the layout no longer shifts (at most 0.8 s)
+      var started = false;
+      function go() {
+        if (started) return; started = true;
+        var fontsReady = (document.fonts && document.fonts.ready) || Promise.resolve();
+        Promise.race([fontsReady, new Promise(function (res) { setTimeout(res, 800); })]).then(function () {
+          requestAnimationFrame(start);
+        });
+      }
+      if (img.complete && img.naturalWidth) go();
+      else {
+        img.addEventListener('load', go, { once: true });
+        img.addEventListener('error', function () { root.classList.remove('pbg-intro'); }, { once: true });
+      }
     })();
   </script>
 </body>
