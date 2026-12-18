@@ -1967,7 +1967,9 @@
           if (done) layer.remove();
           else requestAnimationFrame(frame);
         }
-        requestAnimationFrame(frame);
+        // Move the letters off screen right now, before anything is drawn,
+        // so the finished logo never flashes up first
+        frame(t0);
 
         // If the screen is resized mid-way, just finish at once
         window.addEventListener('resize', function () { layer.remove(); }, { once: true });
@@ -1992,10 +1994,18 @@
 
       // Coming back to the site with the Back button (or a swipe back) shows a saved copy
       // of the page instead of reloading it. Play the slither again, like a refresh does.
-      window.addEventListener('pageshow', function (e) {
-        if (!e.persisted || !document.body.classList.contains('on-home')) return;
+      // Leaving the home page: hide the logo first, so the saved copy the browser
+      // shows on Back is blank and the slither starts from nothing
+      window.addEventListener('pagehide', function () {
+        if (!document.body.classList.contains('on-home')) return;
         if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-        if (!(img.complete && img.naturalWidth)) return;
+        root.classList.add('pbg-intro');
+      });
+      window.addEventListener('pageshow', function (e) {
+        if (!e.persisted) return;
+        if (!document.body.classList.contains('on-home')) { root.classList.remove('pbg-intro'); return; }
+        var calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (calm || !(img.complete && img.naturalWidth)) { root.classList.remove('pbg-intro'); return; }
         root.classList.add('pbg-intro');
         setTimeout(function () { root.classList.remove('pbg-intro'); }, 4000);
         requestAnimationFrame(start);
