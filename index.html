@@ -1884,7 +1884,6 @@
   <script>
     (function () {
       var root = document.documentElement;
-      if (!root.classList.contains('pbg-intro')) return;
       var img = document.querySelector('.home-card-img');
       if (!img) { root.classList.remove('pbg-intro'); return; }
 
@@ -1905,7 +1904,10 @@
         var vw = window.innerWidth;
 
         // A layer over the whole screen; clipped, so letters off screen cause no scrolling
+        var old = document.getElementById('pbg-intro-layer');
+        if (old) old.remove();   // never two at once
         var layer = document.createElement('div');
+        layer.id = 'pbg-intro-layer';
         layer.setAttribute('aria-hidden', 'true');
         layer.style.cssText = 'position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:50;';
         document.body.appendChild(layer);
@@ -1980,11 +1982,24 @@
           requestAnimationFrame(start);
         });
       }
-      if (img.complete && img.naturalWidth) go();
-      else {
-        img.addEventListener('load', go, { once: true });
-        img.addEventListener('error', function () { root.classList.remove('pbg-intro'); }, { once: true });
+      if (root.classList.contains('pbg-intro')) {
+        if (img.complete && img.naturalWidth) go();
+        else {
+          img.addEventListener('load', go, { once: true });
+          img.addEventListener('error', function () { root.classList.remove('pbg-intro'); }, { once: true });
+        }
       }
+
+      // Coming back to the site with the Back button (or a swipe back) shows a saved copy
+      // of the page instead of reloading it. Play the slither again, like a refresh does.
+      window.addEventListener('pageshow', function (e) {
+        if (!e.persisted || !document.body.classList.contains('on-home')) return;
+        if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        if (!(img.complete && img.naturalWidth)) return;
+        root.classList.add('pbg-intro');
+        setTimeout(function () { root.classList.remove('pbg-intro'); }, 4000);
+        requestAnimationFrame(start);
+      });
     })();
   </script>
 </body>
